@@ -1,0 +1,34 @@
+<!DOCTYPE html><meta charset="utf-8"><title>render</title><body style="background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/24px 24px"><canvas id="v" width="660" height="480"></canvas>
+<script src="model.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const W=660,H=480,TAU=Math.PI*2,R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(W*2,H*2,false);R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+const S=new T.Scene();S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.45;
+const cam=new T.PerspectiveCamera(32,W/H,.1,60);cam.position.set(-4.7,4.4,5.9);cam.lookAt(-.3,.28,.1);cam.updateMatrixWorld();
+const sun=new T.DirectionalLight(0xffe0b0,3.2);sun.position.set(-4,7,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;
+const rim=new T.DirectionalLight(0x8fe9ff,1.6);rim.position.set(5,3,-5);S.add(sun,rim,new T.HemisphereLight(0xdff8ff,0x0b5563,.9));
+const U={t:{value:0},k:{value:0}},wm=new T.MeshStandardMaterial({color:0x138396,roughness:.45,transparent:true});
+wm.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='varying vec2 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position.xz;');
+ s.fragmentShader='uniform float t,k;varying vec2 wp;\n'+s.fragmentShader.replace('#include <color_fragment>',`vec2 e=(wp-vec2(-.35,.05))*vec2(.31,.5);float R=length(e)+.018*sin(atan(e.y,e.x)*5.+1.);float r=length(wp*vec2(.62,1.));
+ float f=smoothstep(.9,1.,sin(r*7.-t))*.7*smoothstep(1.,.6,R);float q=length((wp-vec2(-2.,0.))*vec2(1.,1.2));f+=k*smoothstep(.75,1.,sin(q*11.-t*2.))*exp(-q*1.3);f+=smoothstep(.93,.965,R)*.8;
+ diffuseColor.rgb+=vec3(.25,.42,.4)*f;diffuseColor.a=.88*(1.-smoothstep(.985,1.,R));`)};
+const water=new T.Mesh(new T.PlaneGeometry(9,6).rotateX(-Math.PI/2),wm);water.position.y=.02;water.receiveShadow=true;S.add(water);
+const drops=Array.from({length:14},(_,i)=>{const m=new T.Mesh(new T.SphereGeometry(.035,10,8),new T.MeshStandardMaterial({color:0xe6fbff,roughness:.1}));m.visible=false;S.add(m);return m}),rnd=i=>{const x=Math.sin(i*127.1+3)*43758.5;return x-Math.floor(x)};
+const g=await new Promise((a,b)=>new GLTFLoader().parse(Uint8Array.from(atob(window.OTTER),c=>c.charCodeAt(0)).buffer,'',a,b)),J={};g.scene.traverse(m=>{if(m.isMesh){m.castShadow=m.name!='whiskers';m.receiveShadow=true;m.frustumCulled=false}else J[m.name]=m});S.add(g.scene);
+const mx=new T.AnimationMixer(g.scene),F=new T.Vector3(-.8,.6,0),I=new T.Quaternion(),hp=new T.Vector3();
+const c1=document.createElement('canvas');c1.width=W;c1.height=H;const x1=c1.getContext('2d',{willReadFrequently:true}),c2=document.createElement('canvas');c2.width=W;c2.height=H*2;const x2=c2.getContext('2d'),v=document.getElementById('v').getContext('2d');
+// ชื่อท่า: [จำนวนเฟรม, วินาที, ก้มหน้ามองกล้องแค่ไหน]  คลื่นวนทุก 1.2 วินาที
+const CL={Idle:[75,6,.42],Swim:[30,1.2,.42],Juggle:[90,3.6,.12],Wave:[70,2.8,.42],RubFace:[90,3.6,0],Roll:[60,2.4,0]};
+window.draw=(n,i)=>{const[N,D,m]=CL[n],u=i/N,s=u*D,clip=g.animations.find(a=>a.name==n);mx.stopAllAction();mx.clipAction(clip).play();mx.setTime(u*clip.duration);
+ J.look.quaternion.identity();g.scene.updateMatrixWorld(true);J.head.getWorldPosition(hp);const q=new T.Quaternion().setFromUnitVectors(F,cam.position.clone().sub(hp).normalize()),a=2*Math.acos(Math.min(1,Math.abs(q.w)));J.look.quaternion.slerpQuaternions(I,q,Math.min(1,m/a));
+ U.t.value=s/1.2*TAU;U.k.value=n=='Swim'?1:0;
+ drops.forEach((d,j)=>{let p=-1,x,z;if(n=='Swim'){p=((s/1.2+(j%2)*.5+rnd(j)*.12)%1)/.55;x=-2.1+rnd(j+9)*.3;z=(j%2?.45:-.45)+(rnd(j+5)-.5)*.3}else if(n=='Roll'){p=(s-.5-rnd(j)*.9)/.6;x=rnd(j+9)*2-1;z=s>1.2?-.7:.75}d.visible=p>0&&p<1;if(d.visible)d.position.set(x-(n=='Swim'?p*.5:0),.05+(1.1+rnd(j+2)*.9)*p*(1-p)*1.7,z+(rnd(j+4)-.5)*p*.6)});
+ g.scene.updateMatrixWorld(true);R.render(S,cam);x1.clearRect(0,0,W,H);x1.imageSmoothingQuality='high';x1.drawImage(R.domElement,0,0,W,H);v.clearRect(0,0,W,H);v.drawImage(c1,0,0)};
+// บันทึกเป็น JPEG: ครึ่งบนคือสีที่คูณความโปร่งใสแล้ว ครึ่งล่างคือความโปร่งใส
+window.save=async(n,i)=>{draw(n,i);const a=x1.getImageData(0,0,W,H).data,o=x2.createImageData(W,H*2),b=o.data,L=W*H*4;for(let p=0;p<L;p+=4){const k=a[p+3]/255;b[p]=a[p]*k;b[p+1]=a[p+1]*k;b[p+2]=a[p+2]*k;b[p+3]=b[L+p+3]=255;b[L+p]=b[L+p+1]=b[L+p+2]=a[p+3]}x2.putImageData(o,0,0);
+ const B=await new Promise(r=>c2.toBlob(r,'image/jpeg',.9));for(let k=0;k<5;k++)try{const r=await fetch(`/save/${n}_${String(i).padStart(3,'0')}.jpg`,{method:'POST',body:B});if(r.ok)return B.size}catch{}throw Error('save '+n+i)};
+window.all=async()=>{let t=0,c=0;for(const n in CL)for(let i=0;i<CL[n][0];i++){t+=await save(n,i);window.done=++c}window.total=t;return c+' frames '+(t/1e6).toFixed(1)+' MB'};
+window.spots=()=>{draw('Idle',0);return Object.fromEntries(['stone','head','fore_L','fore_R','toes_L','toes_R','tail2','tail3','breath'].map(n=>{const p=J[n].getWorldPosition(new T.Vector3());if(n=='breath')p.add(new T.Vector3(-.4,.35,0));if(n=='head')p.add(new T.Vector3(.2,.18,0));p.project(cam);return[n,[+((p.x+1)/2).toFixed(3),+((1-p.y)/2).toFixed(3)]]}))};
+draw('Idle',0);window.ready=1;
+</script>

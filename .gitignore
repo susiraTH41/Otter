@@ -1,0 +1,11 @@
+.claude/
+widget-preview/
+otter-desktop/otter.ini
+otter-desktop/src/build.rsp
+# หน้าโมเดลส่วนตัว มีข้อความเกี่ยวกับเจ้าของ
+otter/index.html
+# ไฟล์ที่ตัวตรวจ widget สร้าง
+otter-widget/*
+!otter-widget/widget.js
+!otter-widget/widget.json
+!otter-widget/preview.json
